@@ -2,6 +2,20 @@
 
 All notable changes to Redirect Guard are documented in this file.
 
+## [v1.8](https://github.com/rdevz-ph/RedirectGuard/releases/tag/v1.8) - 2026-12-22
+
+### Added
+- **Redirect Report Leaderboard**: Added a new Report page accessible from the floating bottom navigation bar that ranks apps by how many ad redirects they triggered.
+- **Per-App Redirect History and Uninstall**: Tapping an app on the leaderboard opens its ad redirect history with a button to copy a summary report and an Uninstall App button with a confirmation dialog (uses Shizuku when authorized, with fallback to the standard Android uninstall prompt).
+
+### Fixed
+- **Setup Requirements Stuck After App Updates**: Fixed an issue where opening Redirect Guard after installing an update could leave the Setup & Requirements screen showing 5 of 5 steps completed with a disabled button until manually refreshed.
+- **Empty and Missing Redirect Record Handling**: Hardened redirect history loading and the Report page against empty lists, missing fields, and duplicate entries so the app remains stable when no records exist yet or after logs are cleared.
+
+### Changed
+- **Expanded Redirect History Limit**: Increased stored redirect history capacity from 50 to 200 records for more accurate leaderboard reporting.
+- **Updated Screenshots**: Updated documentation, website, and Fastlane store screenshots to include the new Redirect Report page and latest interface.
+
 ## [v1.7](https://github.com/rdevz-ph/RedirectGuard/releases/tag/v1.7) - 2026-11-06
 
 ### Added

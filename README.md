@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://android.com"><img src="https://img.shields.io/badge/Platform-Android-34A853?style=flat-square" alt="Platform"></a>
   <a href="https://github.com/rdevz-ph/RedirectGuard/actions/workflows/release.yml"><img src="https://github.com/rdevz-ph/RedirectGuard/actions/workflows/release.yml/badge.svg" alt="Release Build"></a>
-  <a href="https://github.com/rdevz-ph/RedirectGuard/releases"><img src="https://img.shields.io/badge/Version-v1.7-blue?style=flat-square" alt="Version"></a>
+  <a href="https://github.com/rdevz-ph/RedirectGuard/releases"><img src="https://img.shields.io/badge/Version-v1.8-blue?style=flat-square" alt="Version"></a>
   <a href="https://github.com/rdevz-ph/RedirectGuard/releases"><img src="https://img.shields.io/github/downloads/rdevz-ph/RedirectGuard/total?style=flat-square" alt="Downloads"></a>
   <a href="https://developer.android.com/about/versions/nougat"><img src="https://img.shields.io/badge/Min%20SDK-24%20(Android%207.0)-0284C7?style=flat-square" alt="Min SDK"></a>
   <a href="https://developer.android.com"><img src="https://img.shields.io/badge/Target%20SDK-37-0284C7?style=flat-square" alt="Target SDK"></a>
@@ -69,6 +69,7 @@ Redirect Guard acts as a safety shield between your apps. When an ad, webpage, o
 - **Smart Launcher and System App Whitelist**: Distinguishes between accidental redirects and intentional user actions. Launching apps from your home screen, app drawer, recent apps screen, or system utilities is never blocked.
 - **Dedicated Applications Management**: Search, filter, and customize guard and whitelist settings for individual user and system applications, complete with automatic preset restoration and conflict prevention.
 - **Guarded App Selection**: Guard specific shopping and external apps using built-in presets, or turn on full protection to guard against redirects to any external application.
+- **Redirect Report Leaderboard**: Ranks apps by the number of ad redirects they trigger, lets you inspect each app's redirect history and copy a report, and provides a confirmation dialog to uninstall suspicious apps.
 - **Activity Log**: Keep track of intercepted redirects, showing timestamps, source apps, target apps, and actions taken.
 - **Accessibility Service Health Checker**: Automatically detects if Android has stopped or desynced the background accessibility service, allowing you to force stop the app to clear stuck states, enable it with one tap through Shizuku, or open system accessibility settings directly.
 

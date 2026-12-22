@@ -8,6 +8,7 @@ Key Features:
 - Application Management: Easily search, filter, and customize guard or whitelist protection for any installed app.
 - Built-in Shopping Presets: Quickly guard common shopping apps against intrusive ad redirects.
 - Smart Whitelist: Prevents false alarms by ignoring normal app launches from your home screen launcher, app drawer, and system utilities.
+- Redirect Report Leaderboard: Ranks apps by the number of ad redirects they trigger, lets you inspect each app's redirect history, and provides a confirmed uninstall button for suspicious apps.
 - Activity and Interception Logs: View records of intercepted redirect attempts with source apps, target apps, and timestamps.
 - Guided Setup Wizard: First-launch checklist to configure required permissions, with one-tap setup through Shizuku.
 - Health Monitoring: Automatically checks accessibility service status and helps clear stuck background states.

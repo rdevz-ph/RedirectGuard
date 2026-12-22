@@ -1,13 +1,17 @@
-# Redirect Guard v1.7
+# Redirect Guard v1.8
 
-### What's New in v1.7
+### What's New in v1.8
 
 #### Added
-- **Automatic Accessibility Toggle on Pause**: Added an automatic toggle that disables the accessibility service via Shizuku when protection is paused, allowing banking apps to open without accessibility warnings, and re-enables it automatically when protection is resumed.
+- **Redirect Report Leaderboard**: Added a new Report page accessible from the floating bottom navigation bar that ranks apps by how many ad redirects they triggered.
+- **Per-App Redirect History and Uninstall**: Tapping an app on the leaderboard opens its ad redirect history with a button to copy a summary report and an Uninstall App button with a confirmation dialog (uses Shizuku when authorized, with fallback to the standard Android uninstall prompt).
 
-#### Optimized
-- **Source App Task Restoration**: Optimized source app restoration after an auto-kill by focusing the active task ID through Shizuku shell to preserve video playback and active screens without resetting child activities ([#2](https://github.com/rdevz-ph/RedirectGuard/issues/2)).
-- **Home Screen Focus Guard**: Added a focus guard in the accessibility service to catch and redirect unwanted launcher focus back to the originating app after an auto-kill.
+#### Fixed
+- **Setup Requirements Stuck After App Updates**: Fixed an issue where opening Redirect Guard after installing an update could leave the Setup & Requirements screen showing 5 of 5 steps completed with a disabled button until manually refreshed.
+- **Empty and Missing Redirect Record Handling**: Hardened redirect history loading and the Report page against empty lists, missing fields, and duplicate entries so the app remains stable when no records exist yet or after logs are cleared.
+
+#### Changed
+- **Expanded Redirect History Limit**: Increased stored redirect history capacity from 50 to 200 records for more accurate leaderboard reporting.
 
 > [!NOTE]
 > If an app is guarded but Redirect Guard does not trigger, verify that the source app (such as Google Chrome) is not whitelisted in the applications list. Also check that the Accessibility Service has not been killed by Android background battery restrictions.
@@ -25,6 +29,7 @@ For full version history and previous release notes, see [CHANGELOG.md](https://
 - Automatic exclusion for home screens, app drawers, and system components
 - Guarded app selection with presets for common shopping apps
 - Interactive confirmation dialog with safety timer
+- Redirect Report leaderboard with per-app redirect history, report copying, and confirmed uninstall for suspicious apps
 - In-app live activity and debug log viewer with filter toggles and search
 - Floating Material 3 Expressive toolbar with integrated refresh action
 - Crash reporter with line preservation and direct GitHub issue filing

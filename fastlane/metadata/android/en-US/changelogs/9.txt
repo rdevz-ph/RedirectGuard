@@ -1,0 +1,4 @@
+- Added a new Redirect Report page in the floating navigation bar with a leaderboard ranking apps by ad redirects triggered.
+- Added per-app redirect ads history with a Copy Report button and an Uninstall App button with confirmation.
+- Fixed the Setup & Requirements screen getting stuck at 5 of 5 steps completed after installing an app update.
+- Hardened empty and missing redirect record handling and increased stored redirect history capacity to 200 records.

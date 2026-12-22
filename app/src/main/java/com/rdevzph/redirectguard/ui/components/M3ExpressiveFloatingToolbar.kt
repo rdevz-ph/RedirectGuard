@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Badge
@@ -49,6 +50,7 @@ fun M3ExpressiveFloatingToolbar(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     guardedCount: Int = 0,
+    reportedAppsCount: Int = 0,
     errorCount: Int = 0,
     totalLogsCount: Int = 0
 ) {
@@ -63,7 +65,7 @@ fun M3ExpressiveFloatingToolbar(
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             FloatingToolbarTabItem(
                 selected = selectedTab == MainScreenTab.DASHBOARD,
@@ -78,6 +80,14 @@ fun M3ExpressiveFloatingToolbar(
                 label = "Apps",
                 badgeCount = guardedCount,
                 onClick = { onSelectTab(MainScreenTab.APPS) }
+            )
+
+            FloatingToolbarTabItem(
+                selected = selectedTab == MainScreenTab.REPORT,
+                icon = Icons.Default.Leaderboard,
+                label = "Report",
+                badgeCount = reportedAppsCount,
+                onClick = { onSelectTab(MainScreenTab.REPORT) }
             )
 
             FloatingToolbarTabItem(
@@ -155,7 +165,7 @@ private fun FloatingToolbarTabItem(
             )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {

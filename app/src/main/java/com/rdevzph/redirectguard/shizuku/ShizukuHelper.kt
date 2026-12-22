@@ -255,6 +255,29 @@ class ShizukuHelper(private val context: Context) {
     }
 
     /**
+     * Uninstalls the specified user application package via Shizuku shell.
+     */
+    fun uninstallPackage(packageName: String): Boolean {
+        if (!_isPermissionGranted.value) return false
+        if (packageName.isBlank() ||
+            packageName == context.packageName ||
+            packageName == com.rdevzph.redirectguard.data.PreferencesManager.PERMANENT_WHITELISTED_PACKAGE
+        ) {
+            Log.w(TAG, "Prevented uninstall of protected package: $packageName")
+            return false
+        }
+        return try {
+            val (exitCode, output) = executeCommand(arrayOf("pm", "uninstall", packageName))
+            val succeeded = exitCode == 0 && output.contains("Success", ignoreCase = true)
+            Log.d(TAG, "Shizuku uninstall $packageName: exitCode=$exitCode, output=${output.trim()}")
+            succeeded
+        } catch (e: Exception) {
+            Log.e(TAG, "Error uninstalling $packageName via Shizuku", e)
+            false
+        }
+    }
+
+    /**
      * Inspects recent tasks via dumpsys activity recents to extract the deep link URI (dat=...)
      * associated with the newly launched target package.
      */

@@ -18,6 +18,9 @@
     <!-- Permission to request battery optimization exemption to prevent service termination -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Permission to request uninstalling suspicious apps from the Report screen -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <queries>
         <!-- Allows querying Shizuku status -->
         <package android:name="moe.shizuku.privileged.api" />

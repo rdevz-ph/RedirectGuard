@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshStatus()
+        viewModel.refreshInstalledApps()
     }
 
     private fun requestNotificationPermissionIfNeeded() {

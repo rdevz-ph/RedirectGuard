@@ -563,11 +563,15 @@ fun AppsView(
     }
 
 @Composable
-private fun AppIconImage(packageName: String, modifier: Modifier = Modifier) {
+internal fun AppIconImage(packageName: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var iconBitmap by remember(packageName) { mutableStateOf<ImageBitmap?>(null) }
 
     LaunchedEffect(packageName) {
+        if (packageName.isBlank()) {
+            iconBitmap = null
+            return@LaunchedEffect
+        }
         withContext(Dispatchers.IO) {
             try {
                 val drawable = context.packageManager.getApplicationIcon(packageName)

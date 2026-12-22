@@ -31,9 +31,9 @@ Redirect Guard acts as a safety shield between your apps. When an ad, webpage, o
   <img src="docs/social_preview.png" alt="Redirect Guard Banner" width="100%">
 </p>
 
-| 1 | 2 | 3 | 4 |
-| --- | --- | --- | --- |
-| <img src="docs/screenshots/Screenshot_1.jpg" alt="Redirect Guard Dashboard"> | <img src="docs/screenshots/Screenshot_2.jpg" alt="Redirect Guard Applications Management"> | <img src="docs/screenshots/Screenshot_3.jpg" alt="Redirect Guard Logs and Activity"> | <img src="docs/screenshots/Alert-Sample.jpg" alt="Redirect Guard Alert Prompt"> |
+| 1 | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- |
+| <img src="docs/screenshots/Screenshot_1.jpg" alt="Redirect Guard Dashboard"> | <img src="docs/screenshots/Screenshot_2.jpg" alt="Redirect Guard Applications Management"> | <img src="docs/screenshots/Screenshot_3.jpg" alt="Redirect Guard Redirect Report"> | <img src="docs/screenshots/Screenshot_4.jpg" alt="Redirect Guard Logs and Activity"> | <img src="docs/screenshots/Alert-Sample.jpg" alt="Redirect Guard Alert Prompt"> |
 
 ### Feature Preview
 

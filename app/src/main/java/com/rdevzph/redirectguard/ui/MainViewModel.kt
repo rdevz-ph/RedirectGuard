@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.rdevzph.redirectguard.RedirectGuardApplication
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,6 +33,7 @@ import kotlinx.coroutines.withContext
 enum class MainScreenTab {
     DASHBOARD,
     APPS,
+    REPORT,
     LOGS
 }
 
@@ -81,8 +84,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val hasCompletedSetup: StateFlow<Boolean> = prefs.hasCompletedSetup
 
-    private val _isAllRequirementsMet = MutableStateFlow(false)
-    val isAllRequirementsMet: StateFlow<Boolean> = _isAllRequirementsMet.asStateFlow()
+    val isAllRequirementsMet: StateFlow<Boolean> = combine(
+        combine(
+            shizuku.isShizukuRunning,
+            shizuku.isPermissionGranted,
+            prefs.isGuardEnabled,
+            _accessibilityHealth
+        ) { shizukuRunning, shizukuGranted, guardEnabled, health ->
+            val shizukuReady = shizukuRunning && shizukuGranted
+            val accessibilityReady = !guardEnabled || health != com.rdevzph.redirectguard.model.AccessibilityHealthState.DISABLED
+            shizukuReady && accessibilityReady
+        },
+        combine(
+            _canDrawOverlays,
+            _areNotificationsEnabled,
+            _isIgnoringBatteryOptimizations
+        ) { overlayReady, notificationsReady, batteryReady ->
+            overlayReady && notificationsReady && batteryReady
+        }
+    ) { coreReady, permissionsReady ->
+        coreReady && permissionsReady
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = computeAllRequirementsMet()
+    )
 
     private val _isTesterInstalled = MutableStateFlow(false)
     val isTesterInstalled: StateFlow<Boolean> = _isTesterInstalled.asStateFlow()
@@ -108,7 +134,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         refreshStatus()
-        loadInstalledApps()
+        loadInstalledApps(showLoading = true)
+        viewModelScope.launch {
+            RedirectGuardAccessibilityService.isServiceActive.collect {
+                _accessibilityHealth.value = RedirectGuardAccessibilityService.getServiceHealth(getApplication())
+            }
+        }
+    }
+
+    private fun computeAllRequirementsMet(): Boolean {
+        val shizukuReady = shizuku.isShizukuRunning.value && shizuku.isPermissionGranted.value
+        val accessibilityReady = !prefs.isGuardEnabled.value || _accessibilityHealth.value != com.rdevzph.redirectguard.model.AccessibilityHealthState.DISABLED
+        val overlayReady = _canDrawOverlays.value
+        val notificationsReady = _areNotificationsEnabled.value
+        val batteryReady = _isIgnoringBatteryOptimizations.value
+        return shizukuReady && accessibilityReady && overlayReady && notificationsReady && batteryReady
     }
 
     fun refreshStatus() {
@@ -118,14 +158,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _accessibilityHealth.value = RedirectGuardAccessibilityService.getServiceHealth(getApplication())
         _areNotificationsEnabled.value = androidx.core.app.NotificationManagerCompat.from(getApplication()).areNotificationsEnabled()
         com.rdevzph.redirectguard.notification.NotificationHelper.updateStatusNotification(getApplication())
-
-        val shizukuReady = shizuku.isShizukuRunning.value && shizuku.isPermissionGranted.value
-        val accessibilityReady = !prefs.isGuardEnabled.value || _accessibilityHealth.value != com.rdevzph.redirectguard.model.AccessibilityHealthState.DISABLED
-        val overlayReady = _canDrawOverlays.value
-        val notificationsReady = _areNotificationsEnabled.value
-        val batteryReady = _isIgnoringBatteryOptimizations.value
-
-        _isAllRequirementsMet.value = shizukuReady && accessibilityReady && overlayReady && notificationsReady && batteryReady
         _isTesterInstalled.value = checkTesterInstalled()
     }
 
@@ -404,14 +436,65 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openAppInfoSettings() {
+        openPackageAppInfo(getApplication<Application>().packageName)
+    }
+
+    fun openPackageAppInfo(packageName: String) {
+        if (packageName.isBlank()) return
         val context = getApplication<Application>()
         val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.parse("package:${context.packageName}")
+            Uri.parse("package:$packageName")
         ).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
-        context.startActivity(intent)
+        try {
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            // Ignore if settings activity cannot be resolved
+        }
+    }
+
+    fun uninstallApp(packageName: String, appName: String) {
+        val context = getApplication<Application>()
+        if (packageName.isBlank() ||
+            packageName == context.packageName ||
+            prefs.isPermanentWhitelisted(packageName)
+        ) {
+            return
+        }
+
+        if (shizuku.isShizukuRunning.value && shizuku.isPermissionGranted.value) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val uninstalled = shizuku.uninstallPackage(packageName)
+                withContext(Dispatchers.Main) {
+                    if (uninstalled) {
+                        Toast.makeText(context, "Uninstalled $appName", Toast.LENGTH_SHORT).show()
+                        refreshInstalledApps()
+                    } else {
+                        launchSystemUninstall(packageName)
+                    }
+                }
+            }
+        } else {
+            launchSystemUninstall(packageName)
+        }
+    }
+
+    private fun launchSystemUninstall(packageName: String) {
+        val context = getApplication<Application>()
+        try {
+            val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName")).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            openPackageAppInfo(packageName)
+        }
+    }
+
+    fun refreshInstalledApps() {
+        loadInstalledApps(showLoading = false)
     }
 
     fun openOverlaySettings() {
@@ -594,9 +677,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return Settings.canDrawOverlays(getApplication())
     }
 
-    private fun loadInstalledApps() {
+    private fun loadInstalledApps(showLoading: Boolean = false) {
         viewModelScope.launch {
-            _isLoadingApps.value = true
+            if (showLoading) {
+                _isLoadingApps.value = true
+            }
             val apps = withContext(Dispatchers.IO) {
                 val pm = getApplication<Application>().packageManager
                 val installed = pm.getInstalledApplications(PackageManager.GET_META_DATA)

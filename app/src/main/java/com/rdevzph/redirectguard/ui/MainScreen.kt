@@ -85,6 +85,7 @@ import com.rdevzph.redirectguard.model.RedirectAction
 import com.rdevzph.redirectguard.ui.components.AppsView
 import com.rdevzph.redirectguard.ui.components.LogsView
 import com.rdevzph.redirectguard.ui.components.M3ExpressiveFloatingToolbar
+import com.rdevzph.redirectguard.ui.components.ReportView
 import com.rdevzph.redirectguard.ui.components.StatusCard
 import com.rdevzph.redirectguard.util.LogLevel
 import com.rdevzph.redirectguard.ui.theme.StatusActive
@@ -154,6 +155,7 @@ fun MainScreen(
                         text = when (selectedTab) {
                             MainScreenTab.DASHBOARD -> "Redirect Guard"
                             MainScreenTab.APPS -> "Applications"
+                            MainScreenTab.REPORT -> "Redirect Report"
                             MainScreenTab.LOGS -> "Logs & Activity"
                         },
                         style = MaterialTheme.typography.titleLarge,
@@ -931,6 +933,15 @@ fun MainScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
+                MainScreenTab.REPORT -> {
+                    ReportView(
+                        redirectRecords = recentRedirects,
+                        installedApps = installedApps,
+                        onUninstallApp = { pkg, name -> viewModel.uninstallApp(pkg, name) },
+                        onOpenAppInfo = { pkg -> viewModel.openPackageAppInfo(pkg) },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
                 MainScreenTab.LOGS -> {
                     LogsView(
                         redirectRecords = recentRedirects,
@@ -952,6 +963,14 @@ fun MainScreen(
             }
 
             val installedGuardedCount = installedApps.count { guardedPackages.contains(it.packageName) }
+            val reportedAppsCount = remember(recentRedirects) {
+                recentRedirects
+                    .asSequence()
+                    .map { it.sourcePackage }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .count()
+            }
             val visibleErrorCount = if (showErrorLogs) appLogs.count { it.level == LogLevel.ERROR } else 0
             val visibleLogsCount = (if (showRedirectLogs) recentRedirects.size else 0) +
                 appLogs.count { entry ->
@@ -966,8 +985,12 @@ fun MainScreen(
             M3ExpressiveFloatingToolbar(
                 selectedTab = selectedTab,
                 onSelectTab = { viewModel.selectTab(it) },
-                onRefresh = { viewModel.refreshStatus() },
+                onRefresh = {
+                    viewModel.refreshStatus()
+                    viewModel.refreshInstalledApps()
+                },
                 guardedCount = installedGuardedCount,
+                reportedAppsCount = reportedAppsCount,
                 errorCount = visibleErrorCount,
                 totalLogsCount = visibleLogsCount,
                 modifier = Modifier

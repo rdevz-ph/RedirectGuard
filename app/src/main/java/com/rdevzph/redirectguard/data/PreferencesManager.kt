@@ -381,23 +381,28 @@ class PreferencesManager(private val context: Context) {
         try {
             val jsonArray = JSONArray(raw)
             for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
+                val obj = jsonArray.optJSONObject(i) ?: continue
                 val action = try {
-                    RedirectAction.valueOf(obj.getString("actionTaken"))
+                    RedirectAction.valueOf(obj.optString("actionTaken", RedirectAction.PROMPTED.name))
                 } catch (e: Exception) {
                     RedirectAction.PROMPTED
                 }
+                val deepLink = if (obj.has("deepLinkUri") && !obj.isNull("deepLinkUri")) {
+                    obj.optString("deepLinkUri").ifBlank { null }
+                } else {
+                    null
+                }
                 list.add(
                     RedirectRecord(
-                        id = obj.getString("id"),
-                        sourcePackage = obj.getString("sourcePackage"),
-                        targetPackage = obj.getString("targetPackage"),
-                        sourceAppName = obj.getString("sourceAppName"),
-                        targetAppName = obj.getString("targetAppName"),
-                        timestamp = obj.getLong("timestamp"),
+                        id = obj.optString("id", i.toString()),
+                        sourcePackage = obj.optString("sourcePackage", ""),
+                        targetPackage = obj.optString("targetPackage", ""),
+                        sourceAppName = obj.optString("sourceAppName", ""),
+                        targetAppName = obj.optString("targetAppName", ""),
+                        timestamp = obj.optLong("timestamp", 0L),
                         actionTaken = action,
-                        triggerReason = obj.getString("triggerReason"),
-                        deepLinkUri = if (obj.has("deepLinkUri")) obj.getString("deepLinkUri") else null
+                        triggerReason = obj.optString("triggerReason", ""),
+                        deepLinkUri = deepLink
                     )
                 )
             }
@@ -439,6 +444,6 @@ class PreferencesManager(private val context: Context) {
         private const val KEY_LOG_FILTER_ERRORS = "log_filter_errors"
         private const val KEY_LOG_FILTER_WARNINGS = "log_filter_warnings"
         private const val KEY_DISABLED_PRESETS = "disabled_presets"
-        private const val MAX_HISTORY_ITEMS = 50
+        private const val MAX_HISTORY_ITEMS = 200
     }
 }

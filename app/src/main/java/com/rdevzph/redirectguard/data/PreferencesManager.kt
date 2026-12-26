@@ -319,6 +319,23 @@ class PreferencesManager(private val context: Context) {
         _recentRedirects.value = currentList
     }
 
+    fun updateRedirectRecordAction(
+        recordId: String,
+        action: RedirectAction,
+        triggerReason: String
+    ): Boolean {
+        val currentList = _recentRedirects.value.toMutableList()
+        val index = currentList.indexOfFirst { it.id == recordId }
+        if (index < 0) return false
+        currentList[index] = currentList[index].copy(
+            actionTaken = action,
+            triggerReason = triggerReason
+        )
+        saveRecentRedirects(currentList)
+        _recentRedirects.value = currentList
+        return true
+    }
+
     fun clearRedirectRecords() {
         saveRecentRedirects(emptyList())
         _recentRedirects.value = emptyList()

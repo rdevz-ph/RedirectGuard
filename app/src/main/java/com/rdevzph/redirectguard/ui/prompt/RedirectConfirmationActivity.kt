@@ -75,6 +75,7 @@ import com.rdevzph.redirectguard.ui.theme.StatusInactive
 import java.util.UUID
 
 data class PromptData(
+    val recordId: String?,
     val sourcePkg: String,
     val targetPkg: String,
     val sourceName: String,
@@ -87,6 +88,7 @@ data class PromptData(
 class RedirectConfirmationActivity : ComponentActivity() {
 
     private var isAllowedByUser = false
+    private var isActionHandled = false
     private var promptData by mutableStateOf<PromptData?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,46 +96,55 @@ class RedirectConfirmationActivity : ComponentActivity() {
         updateFromIntent(intent)
 
         val blockAction = {
-            val current = promptData
-            if (current != null) {
-                recordAction(current.sourcePkg, current.targetPkg, current.sourceName, current.targetName, RedirectAction.BLOCKED, current.deepLinkUri)
-                RedirectGuardApplication.instance.shizukuHelper.forceStopPackage(current.targetPkg)
-                RedirectGuardAccessibilityService.instance?.notifyAutoKill(current.sourcePkg)
+            if (!isActionHandled) {
+                isActionHandled = true
+                val current = promptData
+                if (current != null) {
+                    recordAction(current.recordId, current.sourcePkg, current.targetPkg, current.sourceName, current.targetName, RedirectAction.BLOCKED, current.deepLinkUri)
+                    val killed = RedirectGuardApplication.instance.shizukuHelper.forceStopPackage(current.targetPkg)
+                    RedirectGuardAccessibilityService.instance?.notifyAutoKill(current.sourcePkg)
+                    if (!killed) {
+                        RedirectGuardAccessibilityService.instance?.bringPackageToFront(current.sourcePkg)
+                    }
+                }
+                finish()
             }
-            finish()
         }
 
         val openTargetAction = {
-            val current = promptData
-            if (current != null) {
-                isAllowedByUser = true
-                RedirectGuardAccessibilityService.instance?.allowTargetTemporarily(current.targetPkg, current.sourcePkg)
-                recordAction(current.sourcePkg, current.targetPkg, current.sourceName, current.targetName, RedirectAction.ALLOWED, current.deepLinkUri)
-                try {
-                    val targetIntent = if (!current.deepLinkUri.isNullOrBlank()) {
-                        Intent(Intent.ACTION_VIEW, Uri.parse(current.deepLinkUri)).apply {
-                            setPackage(current.targetPkg)
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            if (!isActionHandled) {
+                isActionHandled = true
+                val current = promptData
+                if (current != null) {
+                    isAllowedByUser = true
+                    RedirectGuardAccessibilityService.instance?.allowTargetTemporarily(current.targetPkg, current.sourcePkg)
+                    recordAction(current.recordId, current.sourcePkg, current.targetPkg, current.sourceName, current.targetName, RedirectAction.ALLOWED, current.deepLinkUri)
+                    try {
+                        val targetIntent = if (!current.deepLinkUri.isNullOrBlank()) {
+                            Intent(Intent.ACTION_VIEW, Uri.parse(current.deepLinkUri)).apply {
+                                setPackage(current.targetPkg)
+                                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                            }
+                        } else {
+                            packageManager.getLaunchIntentForPackage(current.targetPkg)
                         }
-                    } else {
-                        packageManager.getLaunchIntentForPackage(current.targetPkg)
-                    }
 
-                    if (targetIntent != null) {
-                        try {
-                            startActivity(targetIntent)
-                        } catch (e: Exception) {
-                            val fallback = packageManager.getLaunchIntentForPackage(current.targetPkg)
-                            if (fallback != null) {
-                                startActivity(fallback)
+                        if (targetIntent != null) {
+                            try {
+                                startActivity(targetIntent)
+                            } catch (e: Exception) {
+                                val fallback = packageManager.getLaunchIntentForPackage(current.targetPkg)
+                                if (fallback != null) {
+                                    startActivity(fallback)
+                                }
                             }
                         }
+                    } catch (e: Exception) {
+                        // ignore
                     }
-                } catch (e: Exception) {
-                    // ignore
                 }
+                finish()
             }
-            finish()
         }
 
         onBackPressedDispatcher.addCallback(this) {
@@ -168,16 +179,19 @@ class RedirectConfirmationActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         isAllowedByUser = false
+        isActionHandled = false
         updateFromIntent(intent)
     }
 
     private fun updateFromIntent(intent: Intent) {
+        val recordId = intent.getStringExtra(EXTRA_RECORD_ID)
         val sourcePkg = intent.getStringExtra(EXTRA_SOURCE_PKG) ?: "Unknown"
         val targetPkg = intent.getStringExtra(EXTRA_TARGET_PKG) ?: "Unknown"
         val sourceName = intent.getStringExtra(EXTRA_SOURCE_NAME) ?: sourcePkg
         val targetName = intent.getStringExtra(EXTRA_TARGET_NAME) ?: targetPkg
         val deepLinkUri = intent.getStringExtra(EXTRA_DEEP_LINK_URI)
         promptData = PromptData(
+            recordId = recordId,
             sourcePkg = sourcePkg,
             targetPkg = targetPkg,
             sourceName = sourceName,
@@ -197,6 +211,7 @@ class RedirectConfirmationActivity : ComponentActivity() {
     }
 
     private fun recordAction(
+        recordId: String?,
         sourcePkg: String,
         targetPkg: String,
         sourceName: String,
@@ -204,18 +219,27 @@ class RedirectConfirmationActivity : ComponentActivity() {
         action: RedirectAction,
         deepLinkUri: String?
     ) {
+        val prefs = RedirectGuardApplication.instance.preferencesManager
+        val triggerReason = if (action == RedirectAction.BLOCKED) {
+            "User Blocked Redirect"
+        } else {
+            "User Allowed Redirect"
+        }
+        if (!recordId.isNullOrBlank() && prefs.updateRedirectRecordAction(recordId, action, triggerReason)) {
+            return
+        }
         val record = RedirectRecord(
-            id = UUID.randomUUID().toString(),
+            id = recordId ?: UUID.randomUUID().toString(),
             sourcePackage = sourcePkg,
             targetPackage = targetPkg,
             sourceAppName = sourceName,
             targetAppName = targetName,
             timestamp = System.currentTimeMillis(),
             actionTaken = action,
-            triggerReason = if (action == RedirectAction.BLOCKED) "User Blocked Redirect" else "User Allowed Redirect",
+            triggerReason = triggerReason,
             deepLinkUri = deepLinkUri
         )
-        RedirectGuardApplication.instance.preferencesManager.addRedirectRecord(record)
+        prefs.addRedirectRecord(record)
     }
 
     override fun onPause() {
@@ -229,6 +253,7 @@ class RedirectConfirmationActivity : ComponentActivity() {
     }
 
     companion object {
+        const val EXTRA_RECORD_ID = "extra_record_id"
         const val EXTRA_SOURCE_PKG = "extra_source_pkg"
         const val EXTRA_TARGET_PKG = "extra_target_pkg"
         const val EXTRA_SOURCE_NAME = "extra_source_name"
@@ -251,20 +276,41 @@ fun ConfirmationPromptScreen(
     onAlwaysAllowSource: () -> Unit
 ) {
     var secondsRemaining by remember(targetPkg, sourcePkg) { mutableIntStateOf(15) }
+    var isDismissed by remember(targetPkg, sourcePkg) { mutableStateOf(false) }
+    val timerHolder = remember(targetPkg, sourcePkg) { arrayOfNulls<CountDownTimer>(1) }
+
+    val cancelTimerAndRun: (() -> Unit) -> Unit = { action ->
+        if (!isDismissed) {
+            isDismissed = true
+            timerHolder[0]?.cancel()
+            timerHolder[0] = null
+            action()
+        }
+    }
 
     DisposableEffect(targetPkg, sourcePkg) {
         val timer = object : CountDownTimer(15000, 1000) {
             override fun onTick(millisUntilFinished: Long) {
-                secondsRemaining = (millisUntilFinished / 1000).toInt()
+                if (!isDismissed) {
+                    secondsRemaining = (millisUntilFinished / 1000).toInt()
+                }
             }
 
             override fun onFinish() {
-                onBlock()
+                if (!isDismissed) {
+                    isDismissed = true
+                    onBlock()
+                }
             }
-        }.start()
+        }
+        timerHolder[0] = timer
+        timer.start()
 
         onDispose {
             timer.cancel()
+            if (timerHolder[0] === timer) {
+                timerHolder[0] = null
+            }
         }
     }
 
@@ -523,7 +569,7 @@ fun ConfirmationPromptScreen(
 
                 // Action buttons
                 Button(
-                    onClick = onBlock,
+                    onClick = { cancelTimerAndRun(onBlock) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -543,7 +589,7 @@ fun ConfirmationPromptScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 OutlinedButton(
-                    onClick = onAllow,
+                    onClick = { cancelTimerAndRun(onAllow) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
@@ -559,7 +605,7 @@ fun ConfirmationPromptScreen(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 TextButton(
-                    onClick = onAlwaysAllowSource,
+                    onClick = { cancelTimerAndRun(onAlwaysAllowSource) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(

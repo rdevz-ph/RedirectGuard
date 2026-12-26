@@ -1,17 +1,17 @@
-# Redirect Guard v1.8
+# Redirect Guard v1.9
 
-### What's New in v1.8
-
-#### Added
-- **Redirect Report Leaderboard**: Added a new Report page accessible from the floating bottom navigation bar that ranks apps by how many ad redirects they triggered.
-- **Per-App Redirect History and Uninstall**: Tapping an app on the leaderboard opens its ad redirect history with a button to copy a summary report and an Uninstall App button with a confirmation dialog (uses Shizuku when authorized, with fallback to the standard Android uninstall prompt).
+### What's New in v1.9
 
 #### Fixed
-- **Setup Requirements Stuck After App Updates**: Fixed an issue where opening Redirect Guard after installing an update could leave the Setup & Requirements screen showing 5 of 5 steps completed with a disabled button until manually refreshed.
-- **Empty and Missing Redirect Record Handling**: Hardened redirect history loading and the Report page against empty lists, missing fields, and duplicate entries so the app remains stable when no records exist yet or after logs are cleared.
+- **Redirects to Already Opened Apps**: Fixed an issue where ad redirects to a guarded app (such as Shopee or TikTok) bypassed protection if the app had already been opened from the home screen earlier.
+- **Allow & Open Near Countdown End**: Fixed an issue where tapping Allow & Open with only a few seconds left on the confirmation countdown still force-stopped the app when the timer finished by cancelling the countdown immediately when a button is tapped.
+- **Stay in App Loop Without Shizuku**: Fixed a prompt loop when Shizuku is not running (such as after a device reboot) by bringing the originating app back to the front when tapping Stay in App.
+- **Duplicate Counts in Redirect Report**: Fixed an issue where prompted redirects were counted twice (once when prompted and once when answered) by updating the existing record in place when you respond.
+- **Sharing Text to Guarded Apps**: Excluded Android Share intents (`ACTION_SEND` and `ACTION_SEND_MULTIPLE`) from interception so shared text and media are not lost when intentionally sharing to a guarded app.
 
 #### Changed
-- **Expanded Redirect History Limit**: Increased stored redirect history capacity from 50 to 200 records for more accurate leaderboard reporting.
+- **Optional Notifications and Battery Exemption in Setup**: Made Notifications and Battery Exemption optional steps in the Setup Wizard so you can enter Redirect Guard once the three required permissions (Shizuku, Accessibility Service, and Display Over Other Apps) are configured.
+- **Disabled Cloud Backup of Redirect History**: Disabled Android Auto Backup and excluded app preferences from cloud backup rules so saved redirect link history stays strictly on your device.
 
 > [!NOTE]
 > If an app is guarded but Redirect Guard does not trigger, verify that the source app (such as Google Chrome) is not whitelisted in the applications list. Also check that the Accessibility Service has not been killed by Android background battery restrictions.

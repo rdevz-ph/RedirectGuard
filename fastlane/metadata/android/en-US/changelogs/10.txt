@@ -1,0 +1,5 @@
+- Fixed redirects bypassing protection when the target app was already opened from the home screen.
+- Fixed tapping Allow & Open near the end of the countdown getting the target app force-stopped.
+- Fixed Stay in App looping when Shizuku is not running by returning to the source app.
+- Fixed prompted redirects being counted twice in the Redirect Report and Logs.
+- Made Notifications and Battery Exemption optional in Setup, skipped Share intents, and disabled cloud backup of link history.

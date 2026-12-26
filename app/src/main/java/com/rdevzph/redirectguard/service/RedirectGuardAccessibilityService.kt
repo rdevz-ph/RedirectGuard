@@ -169,19 +169,35 @@ class RedirectGuardAccessibilityService : AccessibilityService() {
             }
         }
 
-        // If the target app was started via a normal launcher intent without a deep link (e.g. user app switch, home screen icon, sidebar), skip interception
-        if (RedirectGuardApplication.instance.shizukuHelper.isNormalLauncherIntent(packageName)) {
-            Log.d(TAG, "Target $packageName launched via normal launcher intent without deep link, skipping interception")
+        // Detect if user launched directly from their home launcher or a system utility
+        val isFromLauncher = effectiveSource != null && isLauncherPackage(this, effectiveSource)
+        val isFromSystemUI = effectiveSource != null && isSystemUIPackage(effectiveSource)
+        val isFromSystemUtility = effectiveSource != null && isSystemUtility(effectiveSource, prefs)
+        val isExplicitlyGuarded = prefs.guardedPackages.value.contains(packageName)
+
+        // Never intercept explicit user Share intents (ACTION_SEND / ACTION_SEND_MULTIPLE)
+        // because force-stopping the target would discard the shared text/media extras.
+        if (isGuarded && RedirectGuardApplication.instance.shizukuHelper.isShareIntent(packageName)) {
+            Log.d(TAG, "Target $packageName launched via ACTION_SEND share intent, skipping interception")
             lastActiveSourcePackage = packageName
             lastAppActivePackage = packageName
             lastAppActiveTime = now
             return
         }
 
-        // Detect if user launched directly from their home launcher or a system utility
-        val isFromLauncher = effectiveSource != null && isLauncherPackage(this, effectiveSource)
-        val isFromSystemUI = effectiveSource != null && isSystemUIPackage(effectiveSource)
-        val isFromSystemUtility = effectiveSource != null && isSystemUtility(effectiveSource, prefs)
+        // For non-explicitly-guarded apps (e.g. Guard All mode) or unknown source, skip normal launcher intents
+        // without a deep link. For explicitly guarded apps triggered directly from another non-launcher app,
+        // do not skip based on a stale MAIN/LAUNCHER ActivityRecord because singleTask/trampoline apps
+        // (such as TikTok) reuse their existing launcher ActivityRecord via onNewIntent().
+        if ((!isExplicitlyGuarded || effectiveSource == null) &&
+            RedirectGuardApplication.instance.shizukuHelper.isNormalLauncherIntent(packageName)
+        ) {
+            Log.d(TAG, "Target $packageName launched via normal launcher intent without deep link, skipping interception")
+            lastActiveSourcePackage = packageName
+            lastAppActivePackage = packageName
+            lastAppActiveTime = now
+            return
+        }
 
         // Check if transition to a new external package
         if (effectiveSource != null && effectiveSource != packageName) {
@@ -334,6 +350,7 @@ class RedirectGuardAccessibilityService : AccessibilityService() {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_CLEAR_TOP or
                             Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+                    putExtra(RedirectConfirmationActivity.EXTRA_RECORD_ID, record.id)
                     putExtra(RedirectConfirmationActivity.EXTRA_SOURCE_PKG, sourcePkg)
                     putExtra(RedirectConfirmationActivity.EXTRA_TARGET_PKG, targetPkg)
                     putExtra(RedirectConfirmationActivity.EXTRA_SOURCE_NAME, sourceName)

@@ -83,16 +83,18 @@ fun SetupWizardScreen(
 
     val isAccessibilityActive = accessibilityHealth != AccessibilityHealthState.DISABLED
 
-    val completedSteps = listOf(
+    val completedRequiredSteps = listOf(
         isShizukuAuthorized,
         isAccessibilityActive,
-        canDrawOverlays,
-        areNotificationsEnabled,
-        isIgnoringBatteryOptimizations
+        canDrawOverlays
     ).count { it }
 
-    val totalSteps = 5
-    val hasPendingOtherSteps = isShizukuAuthorized && completedSteps < totalSteps
+    val totalRequiredSteps = 3
+    val hasPendingAnySteps = isShizukuAuthorized && (
+        completedRequiredSteps < totalRequiredSteps ||
+            !areNotificationsEnabled ||
+            !isIgnoringBatteryOptimizations
+        )
 
     Scaffold(
         modifier = modifier,
@@ -160,7 +162,7 @@ fun SetupWizardScreen(
                                 text = if (isAllRequirementsMet) {
                                     "Enter Redirect Guard"
                                 } else {
-                                    "Complete all requirements (${totalSteps - completedSteps} remaining)"
+                                    "Complete required steps (${totalRequiredSteps - completedRequiredSteps} remaining)"
                                 },
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
@@ -224,7 +226,7 @@ fun SetupWizardScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "$completedSteps of $totalSteps steps completed",
+                                text = "$completedRequiredSteps of $totalRequiredSteps required steps completed",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -244,7 +246,7 @@ fun SetupWizardScreen(
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         LinearProgressIndicator(
-                            progress = { completedSteps.toFloat() / totalSteps.toFloat() },
+                            progress = { completedRequiredSteps.toFloat() / totalRequiredSteps.toFloat() },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
@@ -257,7 +259,7 @@ fun SetupWizardScreen(
             }
 
             // Quick 1-Tap Enable All via Shizuku Banner
-            if (hasPendingOtherSteps) {
+            if (hasPendingAnySteps) {
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -382,15 +384,15 @@ fun SetupWizardScreen(
                 )
             }
 
-            // Step 4: Notifications
+            // Step 4: Notifications (Optional)
             item {
                 WizardStepCard(
                     stepNumber = "4",
-                    title = "Notifications",
-                    description = "Required for the background protection status notification and redirect alerts.",
+                    title = "Notifications (Optional)",
+                    description = "Optional. Enables the background protection status notification and redirect alerts.",
                     icon = Icons.Default.NotificationsActive,
                     isSatisfied = areNotificationsEnabled,
-                    statusText = if (areNotificationsEnabled) "Permission Granted" else "Permission Missing",
+                    statusText = if (areNotificationsEnabled) "Permission Granted" else "Optional",
                     primaryActionText = if (!areNotificationsEnabled && isShizukuAuthorized) "1-Tap Grant (Shizuku)" else null,
                     onPrimaryAction = if (!areNotificationsEnabled && isShizukuAuthorized) {
                         { viewModel.grantNotificationViaShizuku() }
@@ -402,15 +404,15 @@ fun SetupWizardScreen(
                 )
             }
 
-            // Step 5: Battery Optimization Exemption
+            // Step 5: Battery Optimization Exemption (Optional)
             item {
                 WizardStepCard(
                     stepNumber = "5",
-                    title = "Battery Optimization Exemption",
-                    description = "Prevents Android from stopping the background accessibility service during idle periods.",
+                    title = "Battery Exemption (Optional)",
+                    description = "Optional. Helps prevent Android from stopping the background accessibility service during idle periods.",
                     icon = Icons.Default.BatteryChargingFull,
                     isSatisfied = isIgnoringBatteryOptimizations,
-                    statusText = if (isIgnoringBatteryOptimizations) "Exemption Active" else "Optimization Restricted",
+                    statusText = if (isIgnoringBatteryOptimizations) "Exemption Active" else "Optional",
                     primaryActionText = if (!isIgnoringBatteryOptimizations && isShizukuAuthorized) "1-Tap Exempt (Shizuku)" else null,
                     onPrimaryAction = if (!isIgnoringBatteryOptimizations && isShizukuAuthorized) {
                         { viewModel.whitelistBatteryOptimizationViaShizuku() }

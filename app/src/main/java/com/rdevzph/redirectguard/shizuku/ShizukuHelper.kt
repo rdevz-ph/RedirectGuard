@@ -278,12 +278,19 @@ class ShizukuHelper(private val context: Context) {
     }
 
     /**
-     * Inspects recent tasks via dumpsys activity recents to extract the deep link URI (dat=...)
+     * Inspects the active activity stack first, then recent tasks, to extract the deep link URI (dat=...)
      * associated with the newly launched target package.
      */
     fun extractRecentDeepLinkUri(packageName: String): String? {
         if (!_isPermissionGranted.value) return null
         return try {
+            val (actExitCode, actOutput) = executeCommand(arrayOf("dumpsys", "activity", "activities"))
+            if (actExitCode == 0 && actOutput.isNotBlank()) {
+                val topUri = parseDeepLinkUriFromActivities(actOutput, packageName)
+                if (!topUri.isNullOrBlank()) {
+                    return topUri
+                }
+            }
             val (exitCode, output) = executeCommand(arrayOf("dumpsys", "activity", "recents"))
             if (exitCode != 0 || output.isBlank()) return null
             parseDeepLinkUriFromRecents(output, packageName)
@@ -292,6 +299,13 @@ class ShizukuHelper(private val context: Context) {
             null
         }
     }
+
+    /**
+     * Parses dumpsys activity activities output to locate the topmost non-finishing ActivityRecord
+     * for the given package and extract its data URI (dat=...).
+     */
+    fun parseDeepLinkUriFromActivities(dumpsysOutput: String, packageName: String): String? =
+        Companion.parseDeepLinkUriFromActivities(dumpsysOutput, packageName)
 
     /**
      * Parses recent tasks dump to locate the intent for the given package and extract its data URI.
@@ -344,12 +358,42 @@ class ShizukuHelper(private val context: Context) {
     }
 
     /**
-     * Checks recent tasks to determine if the specified package was launched as a standard launcher
-     * task without any deep link URI (e.g. from the home screen launcher, app drawer, or sidebar).
+     * Checks whether the topmost non-finishing ActivityRecord for the specified package
+     * was launched via an explicit user Share intent (ACTION_SEND / ACTION_SEND_MULTIPLE).
+     */
+    fun isShareIntent(packageName: String): Boolean {
+        if (!_isPermissionGranted.value) return false
+        return try {
+            val (actExitCode, actOutput) = executeCommand(arrayOf("dumpsys", "activity", "activities"))
+            if (actExitCode != 0 || actOutput.isBlank()) return false
+            Companion.parseIsShareIntentFromActivities(actOutput, packageName)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Checks the topmost ActivityRecord for the specified package (falling back to recent tasks)
+     * to determine if it was launched as a standard launcher task without any deep link URI.
+     * Checking the top activity avoids false positives when a deep link lands in an existing
+     * task whose base intent is still MAIN/LAUNCHER.
      */
     fun isNormalLauncherIntent(packageName: String): Boolean {
         if (!_isPermissionGranted.value) return false
         return try {
+            val (actExitCode, actOutput) = executeCommand(arrayOf("dumpsys", "activity", "activities"))
+            if (actExitCode == 0 && actOutput.isNotBlank()) {
+                val topActivityResult = parseIsNormalLauncherFromActivities(actOutput, packageName) { pkg ->
+                    pkg == "android" ||
+                        pkg == "com.android.systemui" ||
+                        pkg == "com.google.android.systemui" ||
+                        com.rdevzph.redirectguard.service.RedirectGuardAccessibilityService.isLauncherPackage(context, pkg)
+                }
+                if (topActivityResult != null) {
+                    return topActivityResult
+                }
+            }
+
             val (exitCode, output) = executeCommand(arrayOf("dumpsys", "activity", "recents"))
             if (exitCode != 0 || output.isBlank()) return false
 
@@ -388,6 +432,21 @@ class ShizukuHelper(private val context: Context) {
             false
         }
     }
+
+    /**
+     * Parses dumpsys activity activities output to determine whether the topmost non-finishing
+     * ActivityRecord for packageName represents a normal launcher launch without a deep link.
+     * Returns null if no matching ActivityRecord is found so callers can fall back to recents.
+     */
+    fun parseIsNormalLauncherFromActivities(
+        dumpsysOutput: String,
+        packageName: String,
+        isLauncherOrSystemPackage: (String) -> Boolean
+    ): Boolean? = Companion.parseIsNormalLauncherFromActivities(
+        dumpsysOutput,
+        packageName,
+        isLauncherOrSystemPackage
+    )
 
     /**
      * Inspects the activity stack via Shizuku dumpsys to identify the previous foreground app.
@@ -533,5 +592,82 @@ class ShizukuHelper(private val context: Context) {
         private const val TAG = "ShizukuHelper"
         private const val REQUEST_CODE_SHIZUKU = 2001
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
+
+        fun parseDeepLinkUriFromActivities(dumpsysOutput: String, packageName: String): String? {
+            val topBlock = findTopActivityRecordBlock(dumpsysOutput, packageName) ?: return null
+            val intentLine = extractIntentFromActivityRecord(topBlock) ?: return null
+            val datMatch = Regex("""\bdat=([^\s}]+)""").find(intentLine)
+            return datMatch?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
+        }
+
+        fun parseIsShareIntentFromActivities(dumpsysOutput: String, packageName: String): Boolean {
+            val topBlock = findTopActivityRecordBlock(dumpsysOutput, packageName) ?: return false
+            val intentLine = extractIntentFromActivityRecord(topBlock) ?: return false
+            return intentLine.contains("act=android.intent.action.SEND ") ||
+                intentLine.contains("act=android.intent.action.SEND}") ||
+                intentLine.contains("act=android.intent.action.SEND_MULTIPLE")
+        }
+
+        fun parseIsNormalLauncherFromActivities(
+            dumpsysOutput: String,
+            packageName: String,
+            isLauncherOrSystemPackage: (String) -> Boolean
+        ): Boolean? {
+            val topBlock = findTopActivityRecordBlock(dumpsysOutput, packageName) ?: return null
+            val intentLine = extractIntentFromActivityRecord(topBlock) ?: return false
+
+            val hasDataUri = Regex("""\bdat=[^\s}]+""").containsMatchIn(intentLine)
+            if (hasDataUri) return false
+
+            val hasLauncherCategory = intentLine.contains("android.intent.category.LAUNCHER")
+            val hasHomeCategory = intentLine.contains("android.intent.category.HOME")
+            if (!hasLauncherCategory && !hasHomeCategory) return false
+
+            val launchedFromPkg = Regex("""\blaunchedFromPackage=([^\s]+)""")
+                .find(topBlock)
+                ?.groupValues
+                ?.get(1)
+                ?.takeIf { it.isNotBlank() && it != "null" }
+
+            if (launchedFromPkg != null &&
+                launchedFromPkg != packageName &&
+                !isLauncherOrSystemPackage(launchedFromPkg)
+            ) {
+                return false
+            }
+
+            return true
+        }
+
+        private fun findTopActivityRecordBlock(dumpsysOutput: String, packageName: String): String? {
+            val recordStarts = Regex("""\*\s+Hist\s+#\d+:\s*ActivityRecord\{""")
+                .findAll(dumpsysOutput)
+                .toList()
+            if (recordStarts.isEmpty()) return null
+
+            val nextSectionRegex = Regex("""(?m)^\s*\*\s+(?:Task|RootTask|Display|Hist)\b""")
+            for (i in recordStarts.indices) {
+                val startIdx = recordStarts[i].range.first
+                val endSearchStart = recordStarts[i].range.last + 1
+                val nextBoundary = nextSectionRegex.find(dumpsysOutput, endSearchStart)?.range?.first
+                    ?: dumpsysOutput.length
+                val block = dumpsysOutput.substring(startIdx, nextBoundary)
+                val headerLine = block.lineSequence().firstOrNull() ?: ""
+                val matchesPackage = headerLine.contains(" $packageName/") ||
+                    block.contains("packageName=$packageName")
+                if (!matchesPackage) continue
+
+                val isFinishing = Regex("""\bfinishing=true\b""").containsMatchIn(block)
+                if (isFinishing) continue
+
+                return block
+            }
+            return null
+        }
+
+        private fun extractIntentFromActivityRecord(recordBlock: String): String? {
+            val intentRegex = Regex("""(?:Intent\s*\{[^\n}]*\}|intent=\{[^\n}]*\})""")
+            return intentRegex.find(recordBlock)?.value
+        }
     }
 }

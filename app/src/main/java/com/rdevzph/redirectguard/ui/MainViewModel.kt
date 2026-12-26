@@ -85,25 +85,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val hasCompletedSetup: StateFlow<Boolean> = prefs.hasCompletedSetup
 
     val isAllRequirementsMet: StateFlow<Boolean> = combine(
-        combine(
-            shizuku.isShizukuRunning,
-            shizuku.isPermissionGranted,
-            prefs.isGuardEnabled,
-            _accessibilityHealth
-        ) { shizukuRunning, shizukuGranted, guardEnabled, health ->
-            val shizukuReady = shizukuRunning && shizukuGranted
-            val accessibilityReady = !guardEnabled || health != com.rdevzph.redirectguard.model.AccessibilityHealthState.DISABLED
-            shizukuReady && accessibilityReady
-        },
-        combine(
-            _canDrawOverlays,
-            _areNotificationsEnabled,
-            _isIgnoringBatteryOptimizations
-        ) { overlayReady, notificationsReady, batteryReady ->
-            overlayReady && notificationsReady && batteryReady
-        }
-    ) { coreReady, permissionsReady ->
-        coreReady && permissionsReady
+        shizuku.isShizukuRunning,
+        shizuku.isPermissionGranted,
+        prefs.isGuardEnabled,
+        _accessibilityHealth,
+        _canDrawOverlays
+    ) { shizukuRunning, shizukuGranted, guardEnabled, health, overlayReady ->
+        val shizukuReady = shizukuRunning && shizukuGranted
+        val accessibilityReady = !guardEnabled || health != com.rdevzph.redirectguard.model.AccessibilityHealthState.DISABLED
+        shizukuReady && accessibilityReady && overlayReady
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
@@ -146,9 +136,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val shizukuReady = shizuku.isShizukuRunning.value && shizuku.isPermissionGranted.value
         val accessibilityReady = !prefs.isGuardEnabled.value || _accessibilityHealth.value != com.rdevzph.redirectguard.model.AccessibilityHealthState.DISABLED
         val overlayReady = _canDrawOverlays.value
-        val notificationsReady = _areNotificationsEnabled.value
-        val batteryReady = _isIgnoringBatteryOptimizations.value
-        return shizukuReady && accessibilityReady && overlayReady && notificationsReady && batteryReady
+        return shizukuReady && accessibilityReady && overlayReady
     }
 
     fun refreshStatus() {

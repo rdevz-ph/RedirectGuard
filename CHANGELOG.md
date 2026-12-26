@@ -2,6 +2,19 @@
 
 All notable changes to Redirect Guard are documented in this file.
 
+## [v1.9](https://github.com/rdevz-ph/RedirectGuard/releases/tag/v1.9) - 2026-12-26
+
+### Fixed
+- **Redirects to Already Opened Apps**: Fixed an issue where ad redirects to a guarded app (such as Shopee or TikTok) bypassed protection if the app had already been opened from the home screen earlier.
+- **Allow & Open Near Countdown End**: Fixed an issue where tapping Allow & Open with only a few seconds left on the confirmation countdown still force-stopped the app when the timer finished by cancelling the countdown immediately when a button is tapped.
+- **Stay in App Loop Without Shizuku**: Fixed a prompt loop when Shizuku is not running (such as after a device reboot) by bringing the originating app back to the front when tapping Stay in App.
+- **Duplicate Counts in Redirect Report**: Fixed an issue where prompted redirects were counted twice (once when prompted and once when answered) by updating the existing record in place when you respond.
+- **Sharing Text to Guarded Apps**: Excluded Android Share intents (`ACTION_SEND` and `ACTION_SEND_MULTIPLE`) from interception so shared text and media are not lost when intentionally sharing to a guarded app.
+
+### Changed
+- **Optional Notifications and Battery Exemption in Setup**: Made Notifications and Battery Exemption optional steps in the Setup Wizard so you can enter Redirect Guard once the three required permissions (Shizuku, Accessibility Service, and Display Over Other Apps) are configured.
+- **Disabled Cloud Backup of Redirect History**: Disabled Android Auto Backup and excluded app preferences from cloud backup rules so saved redirect link history stays strictly on your device.
+
 ## [v1.8](https://github.com/rdevz-ph/RedirectGuard/releases/tag/v1.8) - 2026-12-22
 
 ### Added

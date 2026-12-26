@@ -1,4 +1,15 @@
-## Version 1.8 | Latest Release | December 22, 2026
+## Version 1.9 | Latest Release | December 26, 2026
+### Fixed
+- Redirects to Already Opened Apps: Fixed an issue where ad redirects to a guarded app (such as Shopee or TikTok) bypassed protection if the app had already been opened from the home screen earlier.
+- Allow & Open Near Countdown End: Fixed an issue where tapping Allow & Open with only a few seconds left on the confirmation countdown still force-stopped the app when the timer finished by cancelling the countdown immediately when a button is tapped.
+- Stay in App Loop Without Shizuku: Fixed a prompt loop when Shizuku is not running (such as after a device reboot) by bringing the originating app back to the front when tapping Stay in App.
+- Duplicate Counts in Redirect Report: Fixed an issue where prompted redirects were counted twice by updating the existing record in place when you respond.
+- Sharing Text to Guarded Apps: Excluded Android Share intents from interception so shared text and media are not lost when intentionally sharing to a guarded app.
+### Changed
+- Optional Notifications and Battery Exemption in Setup: Made Notifications and Battery Exemption optional steps in the Setup Wizard so you can enter Redirect Guard once the three required permissions are configured.
+- Disabled Cloud Backup of Redirect History: Disabled Android Auto Backup and excluded app preferences from cloud backup rules so saved redirect link history stays strictly on your device.
+
+## Version 1.8 | December 22, 2026
 - Redirect Report Leaderboard: Added a new Report page accessible from the floating bottom navigation bar that ranks apps by how many ad redirects they triggered.
 - Per-App Redirect History and Uninstall: Tapping an app on the leaderboard opens its ad redirect history with a button to copy a summary report and an Uninstall App button with a confirmation dialog.
 ### Fixed
